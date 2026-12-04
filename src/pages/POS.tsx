@@ -327,8 +327,7 @@ className="text-right rounded-2xl border border-slate-100 bg-white p-4 shadow-sm
 >
 {p.name}
 {formatMoney(p.sale_price, currency)}
-<span className={`text-xs px-2 py-0.5 rounded-full ${p.stock <= p.min_stock ? 'bg-rose-50 text-rose-600' : 'bg-slate-100 text-slate-500'}`}>
-
+<span className={text-xs px-2 py-0.5 rounded-full ${p.stock <= p.min_stock ? 'bg-rose-50 text-rose-600' : 'bg-slate-100 text-slate-500'}}>
 {p.stock} {p.unit}
 
 
