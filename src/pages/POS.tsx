@@ -292,186 +292,209 @@ export default function POS() {
         )}
 
         <form onSubmit={handleBarcode} className="relative">
-<input
-ref={barcodeRef}
-dir="ltr"
-autoFocus
-placeholder="امسح الباركود هنا أو اكتبه ثم اضغط Enter..."
-value={barcode}
-onChange={(e) => setBarcode(e.target.value)}
-className="w-full rounded-2xl border-2 border-emerald-200 bg-white pr-13 pl-4 py-4 pr-4 text-lg font-mono focus:outline-none focus:ring-4 focus:ring-emerald-500/20 focus:border-emerald-500 transition shadow-sm"
-style={{ paddingRight: '3rem' }}
-/>
+          <ScanLine size={22} className="absolute right-4 top-1/2 -translate-y-1/2 text-emerald-600" />
+          <input
+            ref={barcodeRef}
+            dir="ltr"
+            autoFocus
+            placeholder="امسح الباركود هنا أو اكتبه ثم اضغط Enter..."
+            value={barcode}
+            onChange={(e) => setBarcode(e.target.value)}
+            className="w-full rounded-2xl border-2 border-emerald-200 bg-white pr-13 pl-4 py-4 pr-4 text-lg font-mono focus:outline-none focus:ring-4 focus:ring-emerald-500/20 focus:border-emerald-500 transition shadow-sm"
+            style={{ paddingRight: '3rem' }}
+          />
+        </form>
+        {error && !checkoutOpen && (
+          <div className="flex items-center gap-2 rounded-xl bg-rose-50 border border-rose-100 text-rose-700 px-4 py-2.5 text-sm">
+            <AlertTriangle size={16} /> {error}
+          </div>
+        )}
+        <div className="relative">
+          <Search size={16} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            placeholder="بحث بالاسم..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full rounded-xl border border-slate-200 pr-10 pl-4 py-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 transition"
+          />
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 overflow-y-auto pb-2">
+          {filteredProducts.map((p) => (
+            <button
+              key={p.id}
+              onClick={() => addToCart(p)}
+              disabled={p.stock <= 0}
+              className="text-right rounded-2xl border border-slate-100 bg-white p-4 shadow-sm hover:shadow-md hover:border-emerald-300 active:scale-[0.98] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <p className="font-bold text-slate-800 text-sm leading-snug line-clamp-2">{p.name}</p>
+              <div className="flex items-center justify-between mt-2">
+                <span className="text-emerald-700 font-extrabold">{formatMoney(p.sale_price, currency)}</span>
+                <span className={`text-xs px-2 py-0.5 rounded-full ${p.stock <= p.min_stock ? 'bg-rose-50 text-rose-600' : 'bg-slate-100 text-slate-500'}`}>
+                  {p.stock} {p.unit}
+                </span>
+              </div>
+            </button>
+          ))}
+          {!filteredProducts.length && (
+            <p className="col-span-full text-center text-slate-400 py-10">لا توجد منتجات مطابقة</p>
+          )}
+        </div>
+      </div>
 
-{error && !checkoutOpen && (
+      {/* Left: cart */}
+      <div className="w-full lg:w-[380px] flex flex-col bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden max-h-[70vh] lg:max-h-none">
+        <div className="px-5 py-4 border-b bg-slate-50/80">
+          <h2 className="font-bold text-slate-800">سلة البيع ({cart.length} صنف)</h2>
+        </div>
+        <div className="flex-1 overflow-y-auto p-3 space-y-2 min-h-0">
+          {cart.map((l) => (
+            <div key={l.product.id} className="flex items-center gap-2 rounded-xl bg-slate-50 p-2.5">
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-sm text-slate-800 truncate">{l.product.name}</p>
+                <p className="text-xs text-slate-500">{formatMoney(l.product.sale_price, currency)} × {l.quantity}</p>
+              </div>
+              <div className="flex items-center gap-1">
+                <button onClick={() => setQty(l.product.id, l.quantity - 1)} className="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-rose-50 hover:text-rose-600 transition"><Minus size={14} /></button>
+                <span className="w-8 text-center font-bold text-sm">{l.quantity}</span>
+                <button onClick={() => setQty(l.product.id, l.quantity + 1)} className="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-emerald-50 hover:text-emerald-600 transition"><Plus size={14} /></button>
+              </div>
+              <button onClick={() => setQty(l.product.id, 0)} className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"><Trash2 size={16} /></button>
+            </div>
+          ))}
+          {!cart.length && (
+            <p className="text-center text-slate-400 py-12 text-sm">امسح باركود منتج أو اختره من القائمة</p>
+          )}
+        </div>
+        <div className="border-t p-5 space-y-2 bg-slate-50/60">
+          <div className="flex justify-between text-sm text-slate-600">
+            <span>الإجمالي الفرعي</span><span className="font-semibold">{formatMoney(subtotal, currency)}</span>
+          </div>
+          {taxRate > 0 && (
+            <div className="flex justify-between text-sm text-slate-600">
+              <span>الضريبة ({taxRate}%)</span><span className="font-semibold">{formatMoney(tax, currency)}</span>
+            </div>
+          )}
+          <div className="flex justify-between text-lg font-extrabold text-emerald-700 pt-1">
+            <span>الإجمالي</span><span>{formatMoney(total, currency)}</span>
+          </div>
+          <Button
+            className="w-full !py-3"
+            disabled={!cart.length}
+            onClick={() => setCheckoutOpen(true)}
+          >
+            <CreditCard size={18} className="inline ml-1" /> إتمام البيع
+          </Button>
+        </div>
+      </div>
 
- {error}
+      {/* Checkout modal */}
+      <Modal open={checkoutOpen} onClose={() => setCheckoutOpen(false)} title="إتمام البيع">
+        <div className="space-y-4">
+          <div>
+            <p className="text-sm font-medium text-slate-600 mb-2">طريقة الدفع</p>
+            <div className="grid grid-cols-2 gap-2">
+              {paymentMethods.map((m) => (
+                <button
+                  key={m.id}
+                  onClick={() => { setMethodId(m.id); setIsDebt(false); if (!transferAccountId && transferAccounts.length) setTransferAccountId(transferAccounts.find((a) => a.is_default)?.id ?? transferAccounts[0].id); }}
+                  className={`rounded-xl border-2 px-4 py-3 font-semibold text-sm transition-all active:scale-[0.98] ${
+                    !isDebt && methodId === m.id
+                      ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
+                      : 'border-slate-200 text-slate-600 hover:border-slate-300'
+                  }`}
+                >
+                  {m.name}
+                </button>
+              ))}
+              <button
+                onClick={() => setIsDebt(true)}
+                className={`col-span-2 rounded-xl border-2 px-4 py-3 font-semibold text-sm transition-all active:scale-[0.98] ${
+                  isDebt
+                    ? 'border-amber-500 bg-amber-50 text-amber-700'
+                    : 'border-slate-200 text-slate-600 hover:border-slate-300'
+                }`}
+              >
+                بيع بالدين (على الحساب)
+              </button>
+            </div>
+          </div>
+          {isDebt && (
+            <Field label="اختر الزبون (مطلوب للدين)">
+              <div className="flex gap-2">
+                <select value={customerId} onChange={(e) => setCustomerId(e.target.value)} className={inputClass}>
+                  <option value="">— اختر زبونًا —</option>
+                  {customers.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+                {isOnline && (
+                  <Button variant="outline" onClick={() => setNewCustomerOpen(true)}><UserPlus size={16} /></Button>
+                )}
+              </div>
+            </Field>
+          )}
+          {!isDebt && transferAccounts.length > 0 && (
+            <Field label="حساب التحويل (إذا الدفع تحويل)">
+              <select
+                value={transferAccountId}
+                onChange={(e) => setTransferAccountId(e.target.value)}
+                className={inputClass}
+              >
+                <option value="">— بدون —</option>
+                {transferAccounts.map((a) => (
+                  <option key={a.id} value={a.id}>{a.name}</option>
+                ))}
+              </select>
+            </Field>
+          )}
+          <div>
+            <Field label="الخصم">
+              <input
+                type="number"
+                min={0}
+                value={discount || ''}
+                onChange={(e) => setDiscount(Math.max(0, Number(e.target.value)))}
+                className={inputClass}
+              />
+            </Field>
+          </div>
+          <div className="rounded-xl bg-emerald-50 border border-emerald-100 p-4 flex justify-between items-center">
+            <span className="font-semibold text-emerald-800">المبلغ المستحق</span>
+            <span className="text-xl font-extrabold text-emerald-700">{formatMoney(total, currency)}</span>
+          </div>
+          {error && checkoutOpen && (
+            <div className="rounded-xl bg-rose-50 text-rose-700 text-sm px-4 py-3">{error}</div>
+          )}
+          <div className="flex gap-2">
+            <Button className="flex-1 !py-3" disabled={busy || (isDebt && !customerId)} onClick={completeSale}>
+              {busy ? 'جارٍ الحفظ...' : !isOnline ? 'حفظ محلياً (أوفلاين)' : 'تأكيد البيع'}
+            </Button>
+            <Button variant="ghost" onClick={() => setCheckoutOpen(false)}>إلغاء</Button>
+          </div>
+        </div>
+      </Modal>
 
-)}
+      {/* New customer quick modal */}
+      <Modal open={newCustomerOpen} onClose={() => setNewCustomerOpen(false)} title="إضافة زبون جديد">
+        <div className="space-y-4">
+          <Field label="اسم الزبون">
+            <input value={newCustomerName} onChange={(e) => setNewCustomerName(e.target.value)} className={inputClass} />
+          </Field>
+          <Field label="رقم الهاتف (اختياري)">
+            <input value={newCustomerPhone} onChange={(e) => setNewCustomerPhone(e.target.value)} className={inputClass} />
+          </Field>
+          <Button className="w-full" onClick={addNewCustomer}>حفظ الزبون</Button>
+        </div>
+      </Modal>
 
-
-<input
-placeholder="بحث بالاسم..."
-value={search}
-onChange={(e) => setSearch(e.target.value)}
-className="w-full rounded-xl border border-slate-200 pr-10 pl-4 py-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 transition"
-/>
-
-
-{filteredProducts.map((p) => (
-<button
-key={p.id}
-onClick={() => addToCart(p)}
-disabled={p.stock <= 0}
-className="text-right rounded-2xl border border-slate-100 bg-white p-4 shadow-sm hover:shadow-md hover:border-emerald-300 active:scale-[0.98] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
->
-{p.name}
-{formatMoney(p.sale_price, currency)}
-<span className={text-xs px-2 py-0.5 rounded-full ${p.stock <= p.min_stock ? 'bg-rose-50 text-rose-600' : 'bg-slate-100 text-slate-500'}}>
-{p.stock} {p.unit}
-
-
-
-))}
-{!filteredProducts.length && (
-لا توجد منتجات مطابقة
-)}
-
-{/* Left: cart */}
-
-
-سلة البيع ({cart.length} صنف)
-
-
-{cart.map((l) => (
-
-{l.product.name}
-{formatMoney(l.product.sale_price, currency)} × {l.quantity}
-<button onClick={() => setQty(l.product.id, l.quantity - 1)} className="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-rose-50 hover:text-rose-600 transition">
-{l.quantity}
-<button onClick={() => setQty(l.product.id, l.quantity + 1)} className="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-emerald-50 hover:text-emerald-600 transition">
-
-<button onClick={() => setQty(l.product.id, 0)} className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
-
-))}
-{!cart.length && (
-امسح باركود منتج أو اختره من القائمة
-)}
-
-
-
-الإجمالي الفرعي{formatMoney(subtotal, currency)}
-
-{taxRate > 0 && (
-
-الضريبة ({taxRate}%){formatMoney(tax, currency)}
-
-)}
-
-الإجمالي{formatMoney(total, currency)}
-
-<Button
-className="w-full !py-3"
-disabled={!cart.length}
-onClick={() => setCheckoutOpen(true)}
->
- إتمام البيع
-
-
-{/* Checkout modal */}
-<Modal open={checkoutOpen} onClose={() => setCheckoutOpen(false)} title="إتمام البيع">
-
-طريقة الدفع
-{paymentMethods.map((m) => (
-<button
-key={m.id}
-onClick={() => { setMethodId(m.id); setIsDebt(false); if (!transferAccountId && transferAccounts.length) setTransferAccountId(transferAccounts.find((a) => a.is_default)?.id ?? transferAccounts[0].id); }}
-className={rounded-xl border-2 px-4 py-3 font-semibold text-sm transition-all active:scale-[0.98] ${ !isDebt && methodId === m.id ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-slate-200 text-slate-600 hover:border-slate-300' }}
->
-{m.name}
-
-))}
-<button
-onClick={() => setIsDebt(true)}
-className={col-span-2 rounded-xl border-2 px-4 py-3 font-semibold text-sm transition-all active:scale-[0.98] ${ isDebt ? 'border-amber-500 bg-amber-50 text-amber-700' : 'border-slate-200 text-slate-600 hover:border-slate-300' }}
->
-بيع بالدين (على الحساب)
-
-
-
-{isDebt && (
-
-
-<select value={customerId} onChange={(e) => setCustomerId(e.target.value)} className={inputClass}>
-— اختر زبونًا —
-{customers.map((c) => (
-{c.name}
-))}
-
-{isOnline && (
-<Button variant="outline" onClick={() => setNewCustomerOpen(true)}>
-)}
-
-
-)}
-{!isDebt && transferAccounts.length > 0 && (
-
-<select
-value={transferAccountId}
-onChange={(e) => setTransferAccountId(e.target.value)}
-className={inputClass}
->
-— بدون —
-{transferAccounts.map((a) => (
-{a.name}
-))}
-
-
-)}
-
-
-<input
-type="number"
-min={0}
-value={discount || ''}
-onChange={(e) => setDiscount(Math.max(0, Number(e.target.value)))}
-className={inputClass}
-/>
-
-
-
-المبلغ المستحق
-{formatMoney(total, currency)}
-
-{error && checkoutOpen && (
-{error}
-)}
-
-<Button className="flex-1 !py-3" disabled={busy || (isDebt && !customerId)} onClick={completeSale}>
-{busy ? 'جارٍ الحفظ...' : !isOnline ? 'حفظ محلياً (أوفلاين)' : 'تأكيد البيع'}
-
-<Button variant="ghost" onClick={() => setCheckoutOpen(false)}>إلغاء
-
-
-{/* New customer quick modal */}
-<Modal open={newCustomerOpen} onClose={() => setNewCustomerOpen(false)} title="إضافة زبون جديد">
-
-
-<input value={newCustomerName} onChange={(e) => setNewCustomerName(e.target.value)} className={inputClass} />
-
-
-<input value={newCustomerPhone} onChange={(e) => setNewCustomerPhone(e.target.value)} className={inputClass} />
-
-حفظ الزبون
-
-{/* Success toast */}
-{success && (
-
-
-{success}
-<button onClick={() => setSuccess(null)} className="text-emerald-100 hover:text-white">✕
-
-)}
-
-);
+      {/* Success toast */}
+      {success && (
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 rounded-2xl bg-emerald-600 text-white px-5 py-4 shadow-2xl shadow-emerald-600/30 animate-[fadeIn_0.2s]">
+          <CheckCircle2 size={22} />
+          <span className="font-semibold text-sm">{success}</span>
+          <button onClick={() => setSuccess(null)} className="text-emerald-100 hover:text-white">✕</button>
+        </div>
+      )}
+    </div>
+  );
 }
