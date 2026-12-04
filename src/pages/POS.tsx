@@ -292,3 +292,186 @@ export default function POS() {
         )}
 
         <form onSubmit={handleBarcode} className="relative">
+<input
+ref={barcodeRef}
+dir="ltr"
+autoFocus
+placeholder="امسح الباركود هنا أو اكتبه ثم اضغط Enter..."
+value={barcode}
+onChange={(e) => setBarcode(e.target.value)}
+className="w-full rounded-2xl border-2 border-emerald-200 bg-white pr-13 pl-4 py-4 pr-4 text-lg font-mono focus:outline-none focus:ring-4 focus:ring-emerald-500/20 focus:border-emerald-500 transition shadow-sm"
+style={{ paddingRight: '3rem' }}
+/>
+
+{error && !checkoutOpen && (
+
+ {error}
+
+)}
+
+
+<input
+placeholder="بحث بالاسم..."
+value={search}
+onChange={(e) => setSearch(e.target.value)}
+className="w-full rounded-xl border border-slate-200 pr-10 pl-4 py-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 transition"
+/>
+
+
+{filteredProducts.map((p) => (
+<button
+key={p.id}
+onClick={() => addToCart(p)}
+disabled={p.stock <= 0}
+className="text-right rounded-2xl border border-slate-100 bg-white p-4 shadow-sm hover:shadow-md hover:border-emerald-300 active:scale-[0.98] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+>
+{p.name}
+{formatMoney(p.sale_price, currency)}
+<span className={text-xs px-2 py-0.5 rounded-full ${p.stock <= p.min_stock ? 'bg-rose-50 text-rose-600' : 'bg-slate-100 text-slate-500'}}>
+{p.stock} {p.unit}
+
+
+
+))}
+{!filteredProducts.length && (
+لا توجد منتجات مطابقة
+)}
+
+{/* Left: cart */}
+
+
+سلة البيع ({cart.length} صنف)
+
+
+{cart.map((l) => (
+
+{l.product.name}
+{formatMoney(l.product.sale_price, currency)} × {l.quantity}
+<button onClick={() => setQty(l.product.id, l.quantity - 1)} className="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-rose-50 hover:text-rose-600 transition">
+{l.quantity}
+<button onClick={() => setQty(l.product.id, l.quantity + 1)} className="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-emerald-50 hover:text-emerald-600 transition">
+
+<button onClick={() => setQty(l.product.id, 0)} className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+
+))}
+{!cart.length && (
+امسح باركود منتج أو اختره من القائمة
+)}
+
+
+
+الإجمالي الفرعي{formatMoney(subtotal, currency)}
+
+{taxRate > 0 && (
+
+الضريبة ({taxRate}%){formatMoney(tax, currency)}
+
+)}
+
+الإجمالي{formatMoney(total, currency)}
+
+<Button
+className="w-full !py-3"
+disabled={!cart.length}
+onClick={() => setCheckoutOpen(true)}
+>
+ إتمام البيع
+
+
+{/* Checkout modal */}
+<Modal open={checkoutOpen} onClose={() => setCheckoutOpen(false)} title="إتمام البيع">
+
+طريقة الدفع
+{paymentMethods.map((m) => (
+<button
+key={m.id}
+onClick={() => { setMethodId(m.id); setIsDebt(false); if (!transferAccountId && transferAccounts.length) setTransferAccountId(transferAccounts.find((a) => a.is_default)?.id ?? transferAccounts[0].id); }}
+className={rounded-xl border-2 px-4 py-3 font-semibold text-sm transition-all active:scale-[0.98] ${ !isDebt && methodId === m.id ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-slate-200 text-slate-600 hover:border-slate-300' }}
+>
+{m.name}
+
+))}
+<button
+onClick={() => setIsDebt(true)}
+className={col-span-2 rounded-xl border-2 px-4 py-3 font-semibold text-sm transition-all active:scale-[0.98] ${ isDebt ? 'border-amber-500 bg-amber-50 text-amber-700' : 'border-slate-200 text-slate-600 hover:border-slate-300' }}
+>
+بيع بالدين (على الحساب)
+
+
+
+{isDebt && (
+
+
+<select value={customerId} onChange={(e) => setCustomerId(e.target.value)} className={inputClass}>
+— اختر زبونًا —
+{customers.map((c) => (
+{c.name}
+))}
+
+{isOnline && (
+<Button variant="outline" onClick={() => setNewCustomerOpen(true)}>
+)}
+
+
+)}
+{!isDebt && transferAccounts.length > 0 && (
+
+<select
+value={transferAccountId}
+onChange={(e) => setTransferAccountId(e.target.value)}
+className={inputClass}
+>
+— بدون —
+{transferAccounts.map((a) => (
+{a.name}
+))}
+
+
+)}
+
+
+<input
+type="number"
+min={0}
+value={discount || ''}
+onChange={(e) => setDiscount(Math.max(0, Number(e.target.value)))}
+className={inputClass}
+/>
+
+
+
+المبلغ المستحق
+{formatMoney(total, currency)}
+
+{error && checkoutOpen && (
+{error}
+)}
+
+<Button className="flex-1 !py-3" disabled={busy || (isDebt && !customerId)} onClick={completeSale}>
+{busy ? 'جارٍ الحفظ...' : !isOnline ? 'حفظ محلياً (أوفلاين)' : 'تأكيد البيع'}
+
+<Button variant="ghost" onClick={() => setCheckoutOpen(false)}>إلغاء
+
+
+{/* New customer quick modal */}
+<Modal open={newCustomerOpen} onClose={() => setNewCustomerOpen(false)} title="إضافة زبون جديد">
+
+
+<input value={newCustomerName} onChange={(e) => setNewCustomerName(e.target.value)} className={inputClass} />
+
+
+<input value={newCustomerPhone} onChange={(e) => setNewCustomerPhone(e.target.value)} className={inputClass} />
+
+حفظ الزبون
+
+{/* Success toast */}
+{success && (
+
+
+{success}
+<button onClick={() => setSuccess(null)} className="text-emerald-100 hover:text-white">✕
+
+)}
+
+);
+}
