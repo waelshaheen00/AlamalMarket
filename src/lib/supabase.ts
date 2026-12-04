@@ -4,7 +4,7 @@ const supabaseUrl =
   import.meta.env.VITE_SUPABASE_URL || 'https://gndfxlrkszasnsilpuon.supabase.co';
 const supabaseAnonKey =
   import.meta.env.VITE_SUPABASE_ANON_KEY ||
-  'sb_publishable_e6db5AgA18QxS9wMysf95Q_bIcYs...'; // ضع مفتاح Publishable key الكامل هنا
+  'sb_publishable_e6db5AgA18QxS9wMysf95Q_bIcYslVR'; // ضع مفتاح Publishable key الكامل هنا
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: { persistSession: false },
