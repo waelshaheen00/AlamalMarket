@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { supabase, type AppUser, type PaymentMethod, type Settings, type TransferAccount } from '@/lib/supabase';
+import { getPendingSales, syncPendingSales } from '@/lib/offlineSync';
 
 type AppContextType = {
   settings: Settings | null;
@@ -15,6 +16,10 @@ type AppContextType = {
   paymentMethods: PaymentMethod[];
   transferAccounts: TransferAccount[];
   loading: boolean;
+  isOnline: boolean;
+  pendingCount: number;
+  refreshPendingCount: () => void;
+  triggerSync: () => Promise<number>;
   refreshSettings: () => Promise<void>;
   refreshPaymentMethods: () => Promise<void>;
   refreshTransferAccounts: () => Promise<void>;
@@ -26,34 +31,77 @@ type AppContextType = {
 const AppContext = createContext<AppContextType | null>(null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState<Settings | null>(null);
-  const [user, setUser] = useState<AppUser | null>(null);
-  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
-  const [transferAccounts, setTransferAccounts] = useState<TransferAccount[]>([]);
+  const [settings, setSettings] = useState<Settings | null>(() => {
+    try { return JSON.parse(localStorage.getItem('sm_settings') || 'null'); } catch { return null; }
+  });
+  const [user, setUser] = useState<AppUser | null>(() => {
+    try { return JSON.parse(localStorage.getItem('sm_user') || 'null'); } catch { return null; }
+  });
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>(() => {
+    try { return JSON.parse(localStorage.getItem('sm_methods') || '[]'); } catch { return []; }
+  });
+  const [transferAccounts, setTransferAccounts] = useState<TransferAccount[]>(() => {
+    try { return JSON.parse(localStorage.getItem('sm_accounts') || '[]'); } catch { return []; }
+  });
   const [loading, setLoading] = useState(true);
+  const [isOnline, setIsOnline] = useState<boolean>(navigator.onLine);
+  const [pendingCount, setPendingCount] = useState<number>(() => getPendingSales().length);
+
+  const refreshPendingCount = useCallback(() => {
+    setPendingCount(getPendingSales().length);
+  }, []);
+
+  const triggerSync = useCallback(async () => {
+    const count = await syncPendingSales();
+    refreshPendingCount();
+    return count;
+  }, [refreshPendingCount]);
 
   const refreshSettings = useCallback(async () => {
+    if (!navigator.onLine) return;
     const { data } = await supabase.from('settings').select('*').eq('id', 1).maybeSingle();
-    setSettings(data);
+    if (data) {
+      setSettings(data);
+      localStorage.setItem('sm_settings', JSON.stringify(data));
+    }
   }, []);
 
   const refreshPaymentMethods = useCallback(async () => {
+    if (!navigator.onLine) return;
     const { data } = await supabase
       .from('payment_methods')
       .select('*')
       .order('is_default', { ascending: false });
-    setPaymentMethods(data ?? []);
+    if (data) {
+      setPaymentMethods(data);
+      localStorage.setItem('sm_methods', JSON.stringify(data));
+    }
   }, []);
 
   const refreshTransferAccounts = useCallback(async () => {
+    if (!navigator.onLine) return;
     const { data } = await supabase
       .from('transfer_accounts')
       .select('*')
       .order('is_default', { ascending: false });
-    setTransferAccounts(data ?? []);
+    if (data) {
+      setTransferAccounts(data);
+      localStorage.setItem('sm_accounts', JSON.stringify(data));
+    }
   }, []);
 
   const login = useCallback(async (username: string, password: string) => {
+    if (!navigator.onLine) {
+      const saved = localStorage.getItem('sm_user');
+      if (saved) {
+        const parsed: AppUser = JSON.parse(saved);
+        if (parsed.username === username.trim() && parsed.password === password) {
+          setUser(parsed);
+          return null;
+        }
+      }
+      return 'لا يوجد اتصال بالإنترنت لتسجيل الدخول لأول مرة';
+    }
     const { data, error } = await supabase
       .from('app_users')
       .select('*')
@@ -74,27 +122,46 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    (async () => {
+    const handleOnline = async () => {
+      setIsOnline(true);
+      await triggerSync();
       await Promise.all([refreshSettings(), refreshPaymentMethods(), refreshTransferAccounts()]);
-      const saved = localStorage.getItem('sm_user');
-      if (saved) {
-        try {
-          const parsed: AppUser = JSON.parse(saved);
-          const { data } = await supabase
-            .from('app_users')
-            .select('*')
-            .eq('id', parsed.id)
-            .eq('is_active', true)
-            .maybeSingle();
-          if (data) setUser(data as AppUser);
-          else localStorage.removeItem('sm_user');
-        } catch {
-          localStorage.removeItem('sm_user');
+    };
+    const handleOffline = () => setIsOnline(false);
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [triggerSync, refreshSettings, refreshPaymentMethods, refreshTransferAccounts]);
+
+  useEffect(() => {
+    (async () => {
+      if (navigator.onLine) {
+        await triggerSync();
+        await Promise.all([refreshSettings(), refreshPaymentMethods(), refreshTransferAccounts()]);
+        const saved = localStorage.getItem('sm_user');
+        if (saved) {
+          try {
+            const parsed: AppUser = JSON.parse(saved);
+            const { data } = await supabase
+              .from('app_users')
+              .select('*')
+              .eq('id', parsed.id)
+              .eq('is_active', true)
+              .maybeSingle();
+            if (data) setUser(data as AppUser);
+            else localStorage.removeItem('sm_user');
+          } catch {
+            localStorage.removeItem('sm_user');
+          }
         }
       }
       setLoading(false);
     })();
-  }, [refreshSettings, refreshPaymentMethods, refreshTransferAccounts]);
+  }, [triggerSync, refreshSettings, refreshPaymentMethods, refreshTransferAccounts]);
 
   const value = useMemo(
     () => ({
@@ -103,6 +170,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       paymentMethods,
       transferAccounts,
       loading,
+      isOnline,
+      pendingCount,
+      refreshPendingCount,
+      triggerSync,
       refreshSettings,
       refreshPaymentMethods,
       refreshTransferAccounts,
@@ -110,7 +181,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       logout,
       isAdmin: user?.role === 'admin',
     }),
-    [settings, user, paymentMethods, transferAccounts, loading, refreshSettings, refreshPaymentMethods, refreshTransferAccounts, login, logout],
+    [
+      settings, user, paymentMethods, transferAccounts, loading,
+      isOnline, pendingCount, refreshPendingCount, triggerSync,
+      refreshSettings, refreshPaymentMethods, refreshTransferAccounts, login, logout,
+    ],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
