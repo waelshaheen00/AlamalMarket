@@ -30,6 +30,36 @@ type AppContextType = {
 
 const AppContext = createContext<AppContextType | null>(null);
 
+function saveUserForOffline(u: AppUser) {
+  try {
+    const list: AppUser[] = JSON.parse(localStorage.getItem('sm_saved_users') || '[]');
+    const filtered = list.filter((item) => item.id !== u.id);
+    filtered.push(u);
+    localStorage.setItem('sm_saved_users', JSON.stringify(filtered));
+  } catch {
+    // ignore
+  }
+}
+
+function findOfflineUser(username: string, password: string): AppUser | null {
+  try {
+    const list: AppUser[] = JSON.parse(localStorage.getItem('sm_saved_users') || '[]');
+    const found = list.find(
+      (u) => u.username === username.trim() && u.password === password && u.is_active,
+    );
+    if (found) return found;
+
+    const current = localStorage.getItem('sm_user');
+    if (current) {
+      const parsed: AppUser = JSON.parse(current);
+      if (parsed.username === username.trim() && parsed.password === password) return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Settings | null>(() => {
     try { return JSON.parse(localStorage.getItem('sm_settings') || 'null'); } catch { return null; }
@@ -91,29 +121,42 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(async (username: string, password: string) => {
-    if (!navigator.onLine) {
-      const saved = localStorage.getItem('sm_user');
-      if (saved) {
-        const parsed: AppUser = JSON.parse(saved);
-        if (parsed.username === username.trim() && parsed.password === password) {
-          setUser(parsed);
-          return null;
-        }
+    const tryOfflineLogin = () => {
+      const offlineUser = findOfflineUser(username, password);
+      if (offlineUser) {
+        setUser(offlineUser);
+        localStorage.setItem('sm_user', JSON.stringify(offlineUser));
+        return null;
       }
-      return 'لا يوجد اتصال بالإنترنت لتسجيل الدخول لأول مرة';
+      return 'لا يوجد اتصال بالإنترنت، ويجب تسجيل الدخول مرة واحدة أونلاين أولاً';
+    };
+
+    if (!navigator.onLine) {
+      return tryOfflineLogin();
     }
-    const { data, error } = await supabase
-      .from('app_users')
-      .select('*')
-      .eq('username', username.trim())
-      .eq('password', password)
-      .eq('is_active', true)
-      .maybeSingle();
-    if (error) return 'حدث خطأ في الاتصال';
-    if (!data) return 'اسم المستخدم أو كلمة المرور غير صحيحة';
-    setUser(data as AppUser);
-    localStorage.setItem('sm_user', JSON.stringify(data));
-    return null;
+
+    try {
+      const { data, error } = await supabase
+        .from('app_users')
+        .select('*')
+        .eq('username', username.trim())
+        .eq('password', password)
+        .eq('is_active', true)
+        .maybeSingle();
+
+      if (error) {
+        return tryOfflineLogin();
+      }
+      if (!data) return 'اسم المستخدم أو كلمة المرور غير صحيحة';
+
+      const appUser = data as AppUser;
+      setUser(appUser);
+      localStorage.setItem('sm_user', JSON.stringify(appUser));
+      saveUserForOffline(appUser);
+      return null;
+    } catch {
+      return tryOfflineLogin();
+    }
   }, []);
 
   const logout = useCallback(() => {
@@ -146,16 +189,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (saved) {
           try {
             const parsed: AppUser = JSON.parse(saved);
-            const { data } = await supabase
+            const { data, error } = await supabase
               .from('app_users')
               .select('*')
               .eq('id', parsed.id)
               .eq('is_active', true)
               .maybeSingle();
-            if (data) setUser(data as AppUser);
-            else localStorage.removeItem('sm_user');
+            if (!error) {
+              if (data) {
+                setUser(data as AppUser);
+                saveUserForOffline(data as AppUser);
+              } else {
+                localStorage.removeItem('sm_user');
+                setUser(null);
+              }
+            }
           } catch {
-            localStorage.removeItem('sm_user');
+            // keep cached user if network fails
           }
         }
       }
