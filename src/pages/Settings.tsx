@@ -242,7 +242,10 @@ export default function Settings() {
     await supabase.from('transfer_accounts').update({ is_default: false });
     await supabase.from('transfer_accounts').update({ is_default: true }).eq('id', a.id);
     loadAccounts();
-      const resetProgram = async () => {
+    refreshTransferAccounts();
+  };
+
+  const resetProgram = async () => {
     if (!user || !resetPw) return;
     setBusy(true);
     setResetError(null);
@@ -259,6 +262,7 @@ export default function Settings() {
       );
       return;
     }
+    // تنظيف البيانات المحلية (الكاش، المبيعات المعلقة، الحسابات المخفية)
     try {
       ['alamal_cache_products', 'alamal_cache_customers', 'alamal_pending_sales', 'alamal_hidden_debt_customers_v1'].forEach(
         (k) => localStorage.removeItem(k),
@@ -270,8 +274,6 @@ export default function Settings() {
     setResetPw('');
     alert('تم تصفير البرنامج نهائيًا.');
     window.location.reload();
-  };
-    refreshTransferAccounts();
   };
 
   return (
@@ -476,7 +478,39 @@ export default function Settings() {
                 </button>
               </div>
             </div>
-          {/* Danger zone: factory reset */}
+          ))}
+          {!accounts.length && <p className="text-sm text-slate-400 py-4 sm:col-span-2 text-center">لا توجد حسابات تحويل بعد — أضف حساب البنك أو المحفظة</p>}
+        </div>
+      </div>
+
+      {/* Payment methods */}
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
+        <div className="flex items-center gap-3 mb-5">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <CreditCard size={20} />
+          </div>
+          <h3 className="font-bold text-lg text-slate-800">طرق الدفع</h3>
+        </div>
+        <div className="flex gap-2 mb-4">
+          <input placeholder="اسم طريقة دفع جديدة" value={newMethod} onChange={(e) => setNewMethod(e.target.value)} className={inputClass} />
+          <Button onClick={addMethod}>إضافة</Button>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {methods.map((m) => (
+            <div key={m.id} className={`flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold ${m.is_default ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-white text-slate-700'}`}>
+              <button onClick={() => setDefaultMethod(m)} className="transition hover:opacity-70" title="تعيين كافتراضي">
+                {m.name} {m.is_default && '★'}
+              </button>
+              <button onClick={() => deleteMethod(m)} className="text-slate-300 hover:text-rose-500 transition">
+                <Trash2 size={14} />
+              </button>
+            </div>
+          ))}
+        </div>
+        <p className="text-xs text-slate-400 mt-3">اضغط على أي طريقة دفع لجعلها الافتراضية (★)</p>
+      </div>
+
+      {/* Danger zone: factory reset */}
       {isAdmin && (
         <div className="bg-white rounded-2xl border border-rose-200 shadow-sm p-6">
           <div className="flex items-center gap-3 mb-3">
@@ -527,38 +561,7 @@ export default function Settings() {
             {busy ? 'جارٍ التصفير...' : 'تأكيد التصفير النهائي'}
           </Button>
         </div>
-      </Modal>      
-    ))}
-          {!accounts.length && <p className="text-sm text-slate-400 py-4 sm:col-span-2 text-center">لا توجد حسابات تحويل بعد — أضف حساب البنك أو المحفظة</p>}
-        </div>
-      </div>
-
-      {/* Payment methods */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
-        <div className="flex items-center gap-3 mb-5">
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-            <CreditCard size={20} />
-          </div>
-          <h3 className="font-bold text-lg text-slate-800">طرق الدفع</h3>
-        </div>
-        <div className="flex gap-2 mb-4">
-          <input placeholder="اسم طريقة دفع جديدة" value={newMethod} onChange={(e) => setNewMethod(e.target.value)} className={inputClass} />
-          <Button onClick={addMethod}>إضافة</Button>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {methods.map((m) => (
-            <div key={m.id} className={`flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold ${m.is_default ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-white text-slate-700'}`}>
-              <button onClick={() => setDefaultMethod(m)} className="transition hover:opacity-70" title="تعيين كافتراضي">
-                {m.name} {m.is_default && '★'}
-              </button>
-              <button onClick={() => deleteMethod(m)} className="text-slate-300 hover:text-rose-500 transition">
-                <Trash2 size={14} />
-              </button>
-            </div>
-          ))}
-        </div>
-        <p className="text-xs text-slate-400 mt-3">اضغط على أي طريقة دفع لجعلها الافتراضية (★)</p>
-      </div>
+      </Modal>
 
       {/* User add/edit modal */}
       <Modal open={userModalOpen} onClose={() => setUserModalOpen(false)} title={editingUser ? 'تعديل مستخدم' : 'مستخدم جديد'}>
