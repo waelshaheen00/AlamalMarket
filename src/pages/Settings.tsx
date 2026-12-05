@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Store, Users, CreditCard, Save, Trash2, ShieldCheck, Upload, Wallet, Building2, Star, Pencil, KeyRound } from 'lucide-react';
+import { Store, Users, CreditCard, Save, Trash2, ShieldCheck, Upload, Wallet, Building2, Star, Pencil, KeyRound, AlertTriangle } from 'lucide-react';
 import { supabase, type AppUser, type PaymentMethod, type TransferAccount } from '@/lib/supabase';
 import { useApp } from '@/context/AppContext';
 import { Modal, Field, inputClass, Button } from '@/components/ui';
@@ -8,7 +8,7 @@ type UserForm = { username: string; password: string; full_name: string; role: '
 type AccountForm = { name: string; kind: 'bank' | 'wallet' | 'other'; details: string };
 
 export default function Settings() {
-  const { settings, refreshSettings, refreshPaymentMethods, refreshTransferAccounts, user } = useApp();
+  const { settings, refreshSettings, refreshPaymentMethods, refreshTransferAccounts, user, isAdmin } = useApp();
   const [form, setForm] = useState({
     store_name: '',
     logo_url: '',
@@ -33,6 +33,9 @@ export default function Settings() {
   const [editingAccount, setEditingAccount] = useState<TransferAccount | null>(null);
   const [accountForm, setAccountForm] = useState<AccountForm>({ name: '', kind: 'bank', details: '' });
   const [saved, setSaved] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetPw, setResetPw] = useState('');
+  const [resetError, setResetError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -239,6 +242,35 @@ export default function Settings() {
     await supabase.from('transfer_accounts').update({ is_default: false });
     await supabase.from('transfer_accounts').update({ is_default: true }).eq('id', a.id);
     loadAccounts();
+      const resetProgram = async () => {
+    if (!user || !resetPw) return;
+    setBusy(true);
+    setResetError(null);
+    const { error: rpcErr } = await supabase.rpc('reset_app_data', {
+      p_user_id: user.id,
+      p_password: resetPw,
+    });
+    setBusy(false);
+    if (rpcErr) {
+      setResetError(
+        rpcErr.message.includes('invalid_admin_password')
+          ? 'كلمة مرور المدير غير صحيحة'
+          : 'تعذر تصفير البرنامج: ' + rpcErr.message,
+      );
+      return;
+    }
+    try {
+      ['alamal_cache_products', 'alamal_cache_customers', 'alamal_pending_sales', 'alamal_hidden_debt_customers_v1'].forEach(
+        (k) => localStorage.removeItem(k),
+      );
+    } catch {
+      // ignore
+    }
+    setResetOpen(false);
+    setResetPw('');
+    alert('تم تصفير البرنامج نهائيًا.');
+    window.location.reload();
+  };
     refreshTransferAccounts();
   };
 
@@ -444,7 +476,59 @@ export default function Settings() {
                 </button>
               </div>
             </div>
-          ))}
+          {/* Danger zone: factory reset */}
+      {isAdmin && (
+        <div className="bg-white rounded-2xl border border-rose-200 shadow-sm p-6">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+              <AlertTriangle size={20} />
+            </div>
+            <div>
+              <h3 className="font-bold text-lg text-rose-700">منطقة الخطر</h3>
+              <p className="text-xs text-slate-400">تصفير البرنامج بالكامل</p>
+            </div>
+          </div>
+          <p className="text-sm text-slate-600 mb-4">
+            يحذف نهائيًا: المبيعات والفواتير، الأصناف والتصنيفات، الزبائن والموردين، الديون والدفعات،
+            التوريدات، المصروفات وحركات المخزون. تبقى فقط المستخدمون وإعدادات المتجر وطرق الدفع وحسابات
+            التحويل. لا يمكن التراجع عن هذه العملية.
+          </p>
+          <Button
+            variant="danger"
+            onClick={() => {
+              setResetPw('');
+              setResetError(null);
+              setResetOpen(true);
+            }}
+          >
+            <Trash2 size={16} className="inline ml-1" /> تصفير البرنامج نهائيًا
+          </Button>
+        </div>
+      )}
+
+      {/* Reset confirmation modal */}
+      <Modal open={resetOpen} onClose={() => setResetOpen(false)} title="تأكيد تصفير البرنامج">
+        <div className="space-y-4">
+          <div className="rounded-xl bg-rose-50 text-rose-700 text-sm px-4 py-3">
+            سيتم حذف كل بيانات البرنامج نهائيًا ولا يمكن استرجاعها. أدخل كلمة مرور المدير للمتابعة.
+          </div>
+          <Field label="كلمة مرور المدير">
+            <input
+              type="password"
+              dir="ltr"
+              autoFocus
+              value={resetPw}
+              onChange={(e) => setResetPw(e.target.value)}
+              className={`${inputClass} font-mono`}
+            />
+          </Field>
+          {resetError && <div className="rounded-xl bg-rose-50 text-rose-700 text-sm px-4 py-3">{resetError}</div>}
+          <Button variant="danger" className="w-full" onClick={resetProgram} disabled={busy || !resetPw}>
+            {busy ? 'جارٍ التصفير...' : 'تأكيد التصفير النهائي'}
+          </Button>
+        </div>
+      </Modal>      
+    ))}
           {!accounts.length && <p className="text-sm text-slate-400 py-4 sm:col-span-2 text-center">لا توجد حسابات تحويل بعد — أضف حساب البنك أو المحفظة</p>}
         </div>
       </div>
