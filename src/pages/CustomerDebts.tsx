@@ -3,11 +3,19 @@ import { Users, HandCoins, Plus, Receipt, Phone, BadgeCheck, XCircle } from 'luc
 import { supabase, formatMoney, customerBalance, round2, type Customer, type Sale, type Payment, type PaymentRequest } from '@/lib/supabase';
 import { useApp } from '@/context/AppContext';
 import { Modal, Field, inputClass, Button, EmptyState } from '@/components/ui';
+import { useState } from 'react';
+import type { Sale, Payment } from '../lib/supabase';
 
 type CustomerDebt = {
   customer: Customer;
   totalDebt: number;
   saleCount: number;
+  const [invoicesPage, setInvoicesPage] = useState(1);
+  const [paymentsPage, setPaymentsPage] = useState(1);
+  const pageSize = 10;
+  
+  const [editingSale, setEditingSale] = useState<Sale | null>(null);
+  const [editingPayment, setEditingPayment] = useState<Payment | null>(null);
 };
 
 export default function CustomerDebts() {
