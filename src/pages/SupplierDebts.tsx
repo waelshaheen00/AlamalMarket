@@ -69,18 +69,41 @@ export default function SupplierDebts() {
     [payments],
   );
 
-  const paySupplier = async () => {
-    if (!selected || payAmount <= 0) return;
+   const paySupplier = async () => {
+    if (!selected || payAmount <= 0 || busy) return;
     setBusy(true);
-    await supabase.from('payments').insert({
+    const amount = Number(payAmount);
+    const account = transferAccounts.find((a) => a.id === payAccountId);
+    const { error: payErr } = await supabase.from('payments').insert({
       direction: 'out',
       supplier_id: selected.id,
-      amount: Number(payAmount),
-      method: 'كاش',
+      amount,
+      method: account ? 'تحويل' : 'كاش',
       transfer_account_id: payAccountId || null,
       user_id: user?.id ?? null,
       notes: 'سداد دين مورد',
     });
+    if (payErr) {
+      setBusy(false);
+      alert('تعذر حفظ الدفعة: ' + payErr.message);
+      return;
+    }
+    // سداد دفعة للمورد يُرصد تلقائيًا في المصروفات ضمن تصنيف "شراء أصناف"
+    const { data: cat } = await supabase
+      .from('expense_categories')
+      .select('id')
+      .eq('name', 'شراء أصناف')
+      .maybeSingle();
+    const methodName = account ? account.name : 'كاش';
+    const { error: expErr } = await supabase.from('expenses').insert({
+      category_id: cat?.id ?? null,
+      amount,
+      notes: `سداد دفعة للمورد ${selected.name}`,
+      payment_method_id: paymentMethods.find((m) => m.name === methodName)?.id ?? null,
+      transfer_account_id: payAccountId || null,
+      user_id: user?.id ?? null,
+    });
+    if (expErr) alert('تم حفظ الدفعة لكن تعذر تسجيلها في المصروفات: ' + expErr.message);
     setPayOpen(false);
     setPayAmount(0);
     setPayAccountId('');
